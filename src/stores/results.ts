@@ -87,16 +87,7 @@ export const useResultsStore = defineStore('results', () => {
 
             const response = await InventoryResultsService.getResults(inventoryId, storeId, requestBody);
 
-            // DEBUG données : réponse API → store
             const rows = (response.rows as InventoryResult[]) || [];
-            const rowsLength = Array.isArray(rows) ? rows.length : 0;
-            console.log('[DEBUG resultsStore.fetchResults]', {
-                inventoryId,
-                storeId,
-                rowsLength,
-                pagination: { page: response.page, pageSize: response.pageSize, total: response.total, totalPages: response.totalPages },
-                firstRowKeys: rowsLength > 0 && typeof rows[0] === 'object' ? Object.keys(rows[0]).slice(0, 10) : []
-            });
 
             // Stocker les données brutes (rows selon FORMAT_ACTUEL.md)
             results.value = rows;

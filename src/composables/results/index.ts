@@ -1326,22 +1326,27 @@ export function useInventoryResults(config?: UseInventoryResultsConfig) {
             return
         }
 
-        const finalParams: QueryModel = params || {
-            page: DEFAULT_PAGE,
-            pageSize: DEFAULT_PAGE_SIZE,
-            customParams: resultsCustomParams.value,
-        }
-
-        await handleResultsOperation(finalParams)
+        // Sans paramètres : état courant du tableau (page, taille, tri, filtres, recherche)
+        await handleResultsOperation(params || currentResultsQueryModel())
     }
 
+    /** QueryModel courant du tableau des résultats. */
+    const currentResultsQueryModel = (): QueryModel => ({
+        ...resultsQueryModelRef.value,
+        page: resultsQueryModelRef.value.page ?? DEFAULT_PAGE,
+        pageSize: resultsQueryModelRef.value.pageSize ?? DEFAULT_PAGE_SIZE,
+        customParams: resultsCustomParams.value,
+    })
+
     /**
-     * Rafraîchir les résultats
+     * Rafraîchir les résultats (ex. après modification d'un résultat final) : recharge l'état
+     * courant du tableau, même s'il est identique au dernier chargement.
      *
      * @param params - Paramètres de requête optionnels au format QueryModel
      */
     const refreshResults = async (params?: QueryModel) => {
-        await loadResults(params)
+        lastExecutedQueryModel.value = null
+        await loadResults(params || currentResultsQueryModel())
     }
 
     /**
@@ -1363,7 +1368,8 @@ export function useInventoryResults(config?: UseInventoryResultsConfig) {
         if (resultsView.value === view) return
         resultsView.value = view
         await nextTick()
-        await reloadResults()
+        // Autre vue (emplacement / détail) : nombre de lignes différent -> page 1
+        await refreshResults({ ...currentResultsQueryModel(), page: DEFAULT_PAGE })
     }
 
     /**
@@ -1518,12 +1524,11 @@ export function useInventoryResults(config?: UseInventoryResultsConfig) {
     const processPendingEvents = async () => {
         if (pendingEventsQueue.value.length === 0) return
 
-        const events = [...pendingEventsQueue.value]
+        // Seul le dernier état compte : un chargement au lieu d'un par événement en attente
+        const latest = pendingEventsQueue.value[pendingEventsQueue.value.length - 1]
         pendingEventsQueue.value.length = 0 // Vider la file
 
-        for (const event of events) {
-            await processEventDirectly(event.eventType, event.queryModel)
-        }
+        await processEventDirectly(latest.eventType, latest.queryModel)
     }
 
     const resetTableFetchState = () => {
@@ -1537,13 +1542,10 @@ export function useInventoryResults(config?: UseInventoryResultsConfig) {
         await nextTick()
         await new Promise((resolve) => setTimeout(resolve, INITIALIZATION_DELAY_MS))
 
-        lastExecutedQueryModel.value = null
-
         if (pendingEventsQueue.value.length > 0) {
-            const firstEvent = pendingEventsQueue.value.shift()!
-            await processEventDirectly(firstEvent.eventType, firstEvent.queryModel)
             await processPendingEvents()
-        } else {
+        } else if (!lastExecutedQueryModel.value && !resultsLoadingLocal.value) {
+            // Aucun événement du DataTable (état restauré) déjà chargé ou en cours : état par défaut
             await loadResults({
                 page: DEFAULT_PAGE,
                 pageSize: DEFAULT_PAGE_SIZE,

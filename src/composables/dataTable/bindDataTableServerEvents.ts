@@ -5,18 +5,16 @@ export type DataTableServerEventHandler = (
     queryModel: QueryModel
 ) => void | Promise<void>
 
-const SERVER_SIDE_DATATABLE_EVENTS = [
-    'query-model-changed',
-    'global-search-changed',
-    'pagination-changed',
-    'sort-changed',
-    'filter-changed',
-    'page-size-changed',
-] as const
+/**
+ * Depuis @SMATCH-Digital-dev/vue-system-design 2.4.4, le DataTable émet exactement UN
+ * `query-model-changed` par action (pagination, taille de page, tri, filtres, recherche).
+ * Les événements spécifiques (pagination-changed, sort-changed, …) sont encore émis, en
+ * doublon de celui-ci : les écouter aussi lançait 2 requêtes par action.
+ */
+const SERVER_SIDE_DATATABLE_EVENTS = ['query-model-changed'] as const
 
 /**
  * Bindings Vue pour le DataTable server-side (@SMATCH-Digital-dev/vue-system-design).
- * Pagination, tri, filtres, recherche et pageSize n'émettent pas tous `query-model-changed`.
  */
 export function bindDataTableServerEvents(handler: DataTableServerEventHandler) {
     return Object.fromEntries(

@@ -63,6 +63,48 @@ describe('createDataTableOperationHandler', () => {
         expect(fetch).toHaveBeenCalledTimes(1)
     })
 
+    it('deux événements identiques pendant une requête : une seule requête', async () => {
+        let resolveFetch: () => void = () => {}
+        const fetch = vi.fn(() => new Promise<void>((resolve) => { resolveFetch = resolve }))
+        let last: QueryModel | null = null
+        const handler = createDataTableOperationHandler({
+            fetch,
+            getLastQueryModel: () => last,
+            setLastQueryModel: (qm) => { last = qm },
+        })
+
+        // ex. deux événements du DataTable pour la même action
+        const first = handler({ ...baseQm(), pageSize: 100 })
+        const second = handler({ ...baseQm(), pageSize: 100 })
+        resolveFetch()
+        await Promise.all([first, second])
+
+        expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('actions successives pendant une requête : seule la plus récente est chargée ensuite', async () => {
+        const resolvers: Array<() => void> = []
+        const fetch = vi.fn(() => new Promise<void>((resolve) => { resolvers.push(resolve) }))
+        let last: QueryModel | null = null
+        const handler = createDataTableOperationHandler({
+            fetch,
+            getLastQueryModel: () => last,
+            setLastQueryModel: (qm) => { last = qm },
+        })
+
+        const p1 = handler({ ...baseQm(), page: 1 })
+        const p2 = handler({ ...baseQm(), page: 2 })
+        const p3 = handler({ ...baseQm(), page: 3 })
+        resolvers[0]()
+        await new Promise((r) => setTimeout(r, 0))
+        resolvers[1]()
+        await Promise.all([p1, p2, p3])
+
+        expect(fetch).toHaveBeenCalledTimes(2)
+        expect((fetch.mock.calls[1] as any)[0].page).toBe(3)
+        expect((last as QueryModel | null)?.page).toBe(3)
+    })
+
     it('respecte canFetch', async () => {
         const fetch = vi.fn()
         const handler = createDataTableOperationHandler({
