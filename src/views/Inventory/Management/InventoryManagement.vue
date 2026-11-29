@@ -16,7 +16,7 @@
                         </p>
                     </div>
                 </div>
-                <Button variant="primary" @click="redirectToAdd" class="flex items-center gap-2 shrink-0">
+                <Button v-if="canCreate" variant="primary" @click="redirectToAdd" class="flex items-center gap-2 shrink-0">
                     <MdiIcon name="mdi-plus" size="sm" />
                     <span>Nouveau inventaire</span>
                 </Button>
@@ -227,6 +227,11 @@
 </template>
 
 <script setup lang="ts">
+import { canAdminister } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
+
+/** Création d'inventaire : admin seulement (direction / superviseur : consultation) */
+const canCreate = canAdminister(getUserRoles())
 /**
  * Page de gestion des inventaires
  *

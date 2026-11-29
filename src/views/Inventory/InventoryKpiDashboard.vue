@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { canAccessRoute } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
+
+const canOpenPlanning = canAccessRoute('inventory-planning', getUserRoles())
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Card } from '@SMATCH-Digital-dev/vue-system-design'
@@ -50,7 +54,7 @@ const goToPlanning = () => {
                             </p>
                         </div>
                     </div>
-                    <Button variant="secondary" size="sm" class="shrink-0" @click="goToPlanning">
+                    <Button v-if="canOpenPlanning" variant="secondary" size="sm" class="shrink-0" @click="goToPlanning">
                         <span class="inline-flex items-center gap-1.5">
                             <MdiIcon name="mdi-arrow-left" size="sm" />
                             Retour planning

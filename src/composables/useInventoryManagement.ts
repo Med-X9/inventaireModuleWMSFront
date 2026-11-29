@@ -12,6 +12,8 @@
 
 // ===== IMPORTS =====
 
+import { canUseInventoryListAction } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
 import { ref, computed, nextTick } from 'vue'
 import { INITIALIZATION_DELAY_MS } from '@/composables/useInventoryResults.constants'
 import { createDataTableOperationHandler } from '@/composables/dataTable/createDataTableOperationHandler'
@@ -279,7 +281,7 @@ export function useInventoryManagement() {
      * Actions disponibles dans le DataTable
      * Chaque action définit son comportement et ses conditions d'affichage
      */
-    const actions: ActionConfig[] = [
+    const allActions: ActionConfig[] = [
         {
             label: 'Détail',
             icon: 'mdi-eye-outline',
@@ -339,6 +341,8 @@ export function useInventoryManagement() {
             show: (row: any) => ['EN PREPARATION', 'EN CONFIGURATION'].includes((row as InventoryTable).status),
         },
     ]
+    // Droits selon le rôle (direction : Détail et KPI seulement)
+    const actions: ActionConfig[] = allActions.filter((a) => canUseInventoryListAction(String(a.label), getUserRoles()))
 
     // ===== HANDLERS DES ACTIONS =====
 

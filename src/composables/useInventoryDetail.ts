@@ -36,6 +36,8 @@ import type { FieldConfig } from '@/interfaces/form'
 import type { InventoryMagasin } from '@/models/InventoryDetail'
 import type { ActionConfig, DataTableColumn, TabOption } from '@SMATCH-Digital-dev/vue-system-design'
 import { singleFlight } from '@/composables/useAsyncAction'
+import { canUseButton, canUseWarehouseAction } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
 
 interface MagasinTableRow extends InventoryMagasin {
     _rowId: string | number
@@ -649,7 +651,8 @@ export function useInventoryDetail(inventoryReference: string) {
      */
     const magasinsActions = computed<ActionConfig<MagasinTableRow>[]>(() => {
         const is = (row: MagasinTableRow, ...statuses: string[]) => statuses.includes(getMagasinStatus(row))
-        return [
+        const roles = getUserRoles()
+        const actions: ActionConfig<MagasinTableRow>[] = [
             // ----- EN ATTENTE -----
             {
                 label: 'Import planification',
@@ -769,6 +772,7 @@ export function useInventoryDetail(inventoryReference: string) {
                 },
             },
         ]
+        return actions.filter((a) => canUseWarehouseAction(String(a.label), roles))
     })
 
     // ===== NAVIGATION WAREHOUSE =====
@@ -929,7 +933,7 @@ export function useInventoryDetail(inventoryReference: string) {
             })
         }
 
-        return buttons
+        return buttons.filter((b) => canUseButton(String(b.id), getUserRoles()))
     }
 
     /**
@@ -972,7 +976,7 @@ export function useInventoryDetail(inventoryReference: string) {
                 })
             }
         }
-        return buttons
+        return buttons.filter((b) => canUseButton(String(b.id), getUserRoles()))
     })
 
     // ===== ACTIONS SUR L'INVENTAIRE =====

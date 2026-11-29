@@ -140,7 +140,7 @@
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2">
                                         <Button
-                                            v-if="canLaunchMultipleWarehouses"
+                                            v-if="canAdmin && canLaunchMultipleWarehouses"
                                             variant="success"
                                             size="sm"
                                             :disabled="loading"
@@ -153,7 +153,7 @@
                                             </span>
                                         </Button>
                                         <Button
-                                            v-if="canTermineMultipleWarehouses"
+                                            v-if="canAdmin && canTermineMultipleWarehouses"
                                             variant="warning"
                                             size="sm"
                                             :disabled="loading"
@@ -244,7 +244,7 @@
                                             Ressources nécessaires pour l'inventaire (optionnel)
                                         </p>
                                     </div>
-                                    <Button variant="primary" size="sm" @click="openAddResourceModal">
+                                    <Button v-if="canAdmin" variant="primary" size="sm" @click="openAddResourceModal">
                                         <MdiIcon name="mdi-plus" size="sm" class="mr-1" />
                                         Ajouter des ressources
                                     </Button>
@@ -440,12 +440,17 @@ import {
     Tag,
 } from '@SMATCH-Digital-dev/vue-system-design'
 import ButtonGroup from '@/components/Form/ButtonGroup.vue'
+import { canAdminister } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
 import FormBuilder from '@/components/Form/FormBuilder.vue'
 import ValidationAlert from '@/components/ValidationAlert.vue'
 import FileInputUpload from '@/components/Upload/FileInputUpload.vue'
 import { useInventoryDetail } from '@/composables/useInventoryDetail'
 import InventoryDetailSkeleton from '@/components/InventoryDetailSkeleton.vue'
 import InventoryJobsPdfExportModal from '@/components/Inventory/InventoryJobsPdfExportModal.vue'
+
+/** Lancement / clôture des magasins, ressources : admin seulement (direction : consultation) */
+const canAdmin = canAdminister(getUserRoles())
 import { useResourceStore } from '@/stores/resource'
 import MdiIcon from '@/components/MdiIcon.vue'
 

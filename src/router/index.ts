@@ -2,7 +2,8 @@ import { createRouter, createWebHistory, RouteRecordRaw } from 'vue-router'
 import { useAppStore } from '@/stores/index'
 import appSetting from '@/app-setting'
 import { getTokens } from '@/utils/cookieUtils'
-import { hasRequiredRoles } from '@/utils/rbac'
+import { getUserRoles, hasRequiredRoles } from '@/utils/rbac'
+import { canAccessRoute } from '@/constants/roles'
 import { inventoryRoutes } from '@/router/modules/inventory.routes'
 import { authRoutes } from '@/router/modules/auth.routes'
 import { errorRoutes } from '@/router/modules/error.routes'
@@ -57,7 +58,7 @@ router.beforeEach((to, from, next) => {
             .filter(Boolean)
             .flat() as string[] | undefined
 
-        if (!hasRequiredRoles(requiredRoles)) {
+        if (!hasRequiredRoles(requiredRoles) || !canAccessRoute(to.name as string, getUserRoles())) {
             return next({ name: 'error-403' })
         }
 

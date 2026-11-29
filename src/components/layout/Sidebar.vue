@@ -170,7 +170,7 @@
 
             </li>
 
-            <li>
+            <li v-if="canAccessRoute('device-status', getUserRoles())">
               <router-link
                 to="/devices"
                 :class="[
@@ -225,6 +225,8 @@ import { useAppStore } from '@/stores/index';
 import Logo from '@/components/layout/Logo.vue';
 
 import MdiIcon from '@/components/MdiIcon.vue';
+import { canAccessRoute } from '@/constants/roles';
+import { getUserRoles } from '@/utils/rbac';
 
 
 
