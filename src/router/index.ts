@@ -6,6 +6,7 @@ import { hasRequiredRoles } from '@/utils/rbac'
 import { inventoryRoutes } from '@/router/modules/inventory.routes'
 import { authRoutes } from '@/router/modules/auth.routes'
 import { errorRoutes } from '@/router/modules/error.routes'
+import { devicesRoutes } from '@/router/modules/devices.routes'
 
 import HomeView from '@/views/index.vue'
 
@@ -17,6 +18,7 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true },
     },
     ...inventoryRoutes,
+    ...devicesRoutes,
     ...authRoutes,
     ...errorRoutes,
 ]

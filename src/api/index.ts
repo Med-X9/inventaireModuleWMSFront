@@ -32,6 +32,10 @@ const API = {
         job: {
             base: '/web/api/jobs/'
         },
+        /** Supervision PDA : statut online / offline — GET /web/api/devices/status/ */
+        devices: {
+            status: '/web/api/devices/status/'
+        },
         /** GET statut tâche PDF (POST async → poll) — API_PDF_INVENTAIRE.md §6 */
         pdfTasks: {
             base: '/web/api/pdf-tasks/'

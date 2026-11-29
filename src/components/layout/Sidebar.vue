@@ -170,6 +170,38 @@
 
             </li>
 
+            <li>
+              <router-link
+                to="/devices"
+                :class="[
+                  'nav-link group flex items-center px-4 py-3 rounded-xl transition-all duration-300 relative',
+                  isActiveLink('/devices')
+                    ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary dark:text-white shadow-sm border-l-4 border-primary'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-primary dark:hover:text-white'
+                ]"
+                @click="toggleMobileMenu"
+              >
+                <div class="flex items-center w-full">
+                  <MdiIcon
+                    name="mdi-cellphone-wireless"
+                    size="sm"
+                    :class="[
+                      'shrink-0 transition-colors duration-300',
+                      isActiveLink('/devices')
+                        ? 'text-primary'
+                        : 'text-gray-500 dark:text-gray-400 group-hover:text-primary'
+                    ]"
+                  />
+                  <span class="ltr:ml-3 rtl:mr-3 font-semibold text-sm">
+                    Supervision PDA
+                  </span>
+                </div>
+                <div
+                  v-if="isActiveLink('/devices')"
+                  class="absolute right-2 w-2 h-2 rounded-full bg-primary animate-pulse"
+                ></div>
+              </router-link>
+            </li>
           </ul>
 
         </perfect-scrollbar>
