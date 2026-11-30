@@ -14,6 +14,7 @@ import { fetchInventoryIdByReference, fetchWarehouseIdByReference } from '@/comp
 import { alertService } from '@/services/alertService'
 import { logger } from '@/services/loggerService'
 import type { StockImportTaskData, StockImportTaskStatus } from '@/models/TheoreticalStock'
+import { hasImportTask, importFailureToTask, importSuccessToTask } from '@/utils/theoreticalStockImport'
 
 const POLL_INTERVAL_MS = 3000
 const TERMINAL_STATUSES: StockImportTaskStatus[] = ['COMPLETED', 'CANCELLED', 'FAILED']
@@ -115,7 +116,7 @@ export function useTheoreticalStockImport(
                 warehouseId.value
             )
             importTask.value = response.data?.data ?? null
-            if (importTask.value && ACTIVE_STATUSES.includes(importTask.value.status)) {
+            if (hasImportTask(importTask.value) && ACTIVE_STATUSES.includes(importTask.value.status)) {
                 startPolling(importTask.value.import_task_id)
             }
         } catch (err: unknown) {
@@ -168,6 +169,12 @@ export function useTheoreticalStockImport(
         if (file) selectedFile.value = file
     }
 
+    const context = () => ({
+        fileName: selectedFile.value?.name,
+        inventoryId: inventoryId.value,
+        warehouseId: warehouseId.value,
+    })
+
     const uploadFile = async () => {
         if (!selectedFile.value || !inventoryId.value || !warehouseId.value) return
 
@@ -203,23 +210,25 @@ export function useTheoreticalStockImport(
             clearInterval(progressTimer)
             uploadProgress.value = 100
 
-            const data = response.data?.data
-            if (!data?.import_task_id) {
-                throw new Error(response.data?.message || 'Réponse d\'import invalide')
+            const task = importSuccessToTask(response.data, context())
+            importTask.value = task
+            selectedFile.value = null
+            if (hasImportTask(task)) {
+                // Import asynchrone : suivi par polling
+                startPolling(task.import_task_id)
+                await fetchStatus(task.import_task_id)
             }
 
-            importTask.value = data
-            selectedFile.value = null
-            startPolling(data.import_task_id)
-            await fetchStatus(data.import_task_id)
-
             await alertService.success({
-                text: response.data?.message || 'Import démarré en arrière-plan',
+                text: response.data?.message
+                    || (hasImportTask(task) ? 'Import démarré en arrière-plan' : 'Import terminé'),
             })
         } catch (err: unknown) {
             uploadProgress.value = 0
-            const backend = (err as { response?: { data?: { message?: string; errors?: string[] } } })
+            const backend = (err as { response?: { data?: Parameters<typeof importFailureToTask>[0] } })
                 ?.response?.data
+            const failed = importFailureToTask(backend, context())
+            if (failed) importTask.value = failed
             error.value = backend?.message || 'Erreur lors de l\'import du stock théorique'
             await alertService.error({
                 title: 'Erreur d\'import',
@@ -231,7 +240,7 @@ export function useTheoreticalStockImport(
     }
 
     const refreshStatus = async () => {
-        if (!importTask.value?.import_task_id) {
+        if (!hasImportTask(importTask.value)) {
             await loadLatestImport()
             return
         }

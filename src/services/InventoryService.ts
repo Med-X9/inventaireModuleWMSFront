@@ -731,6 +731,9 @@ export class InventoryService {
                 `${API.endpoints.inventory.base}${inventoryId}/warehouses/${warehouseId}/stocks/import/latest/`
             )
         } catch (error) {
+            // 404 = aucun import connu (le backend actuel importe en synchrone, sans tâche) : cas normal
+            const status = (error as { response?: { status?: number } })?.response?.status
+            if (status === 404) throw error
             logger.error('Erreur récupération dernier import stock théorique', error)
             throw error
         }
