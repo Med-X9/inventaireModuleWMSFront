@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { PdfExportRow } from '@/composables/usePdfExportJobs'
-import { countingLabel, paginate, transferCountingOptions, transferRowsFor } from '@/utils/countingTransfer'
-
-const S = ['PRET', 'TRANSFERT']
+import {
+    NOT_FINISHED_STATUSES,
+    countingLabel,
+    countingOptions,
+    isExportable,
+    selectedJobIds,
+    statusBreakdown,
+    tableRowsFor,
+} from '@/utils/countingTransfer'
 
 const row = (id: number, byOrder: Record<number, [string, string]>): PdfExportRow => ({
     jobId: id,
@@ -12,39 +18,50 @@ const row = (id: number, byOrder: Record<number, [string, string]>): PdfExportRo
 })
 
 const rows = [
-    row(1, { 1: ['TERMINE', 'eq1'], 2: ['TERMINE', 'eq2'], 3: ['TRANSFERT', 'eq3'] }),
+    row(1, { 1: ['TERMINE', 'eq1'], 2: ['TERMINE', 'eq2'], 3: ['ENTAME', 'eq3'] }),
     row(2, { 1: ['TRANSFERT', 'eq1'], 2: ['PRET', 'eq2'] }),
-    row(3, { 1: ['TRANSFERT', 'alpha'], 2: ['ENTAME', 'eq2'] }),
+    row(3, { 1: ['AFFECTE', ''], 2: ['TERMINE', 'eq2'] }),
+    row(4, { 1: ['EN ATTENTE', ''] }),
 ]
 
 describe('countingTransfer', () => {
+    it('tout sauf TERMINE est exportable', () => {
+        expect(isExportable('ENTAME')).toBe(true)
+        expect(isExportable('EN ATTENTE')).toBe(true)
+        expect(isExportable('TERMINE')).toBe(false)
+        expect(NOT_FINISHED_STATUSES).not.toContain('TERMINE')
+    })
+
     it('libellés', () => {
         expect(countingLabel(1)).toBe('1er comptage')
         expect(countingLabel(4)).toBe('4e comptage')
     })
 
-    it('options : comptages avec au moins un job à transférer, avec le nombre', () => {
-        expect(transferCountingOptions(rows, S)).toEqual([
-            { order: 1, label: '1er comptage', count: 2 },
+    it('options : comptages avec des jobs non terminés', () => {
+        expect(countingOptions(rows)).toEqual([
+            { order: 1, label: '1er comptage', count: 3 },
             { order: 2, label: '2e comptage', count: 1 },
             { order: 3, label: '3e comptage', count: 1 },
         ])
     })
 
-    it('un seul tableau : jobs du comptage choisi + recherche', () => {
-        expect(transferRowsFor(rows, 1, S).map((r) => r.jobId)).toEqual([2, 3])
-        expect(transferRowsFor(rows, 3, S).map((r) => r.jobId)).toEqual([1])
-        expect(transferRowsFor(rows, 1, S, 'alpha').map((r) => r.jobId)).toEqual([3])
-        expect(transferRowsFor(rows, 1, S, 'job-0002').map((r) => r.jobId)).toEqual([2])
-        expect(transferRowsFor(rows, null, S)).toEqual([])
+    it('lignes du comptage, sans les terminés, filtre de statut', () => {
+        expect(tableRowsFor(rows, 1).map((r) => r.jobId)).toEqual([2, 3, 4])
+        expect(tableRowsFor(rows, 1, 'AFFECTE').map((r) => r.jobId)).toEqual([3])
+        expect(tableRowsFor(rows, 1)[1].team).toBe('-')
+        expect(tableRowsFor(rows, null)).toEqual([])
     })
 
-    it('pagination bornée', () => {
-        const items = Array.from({ length: 620 }, (_, i) => i)
-        expect(paginate(items, 1, 50).items).toHaveLength(50)
-        expect(paginate(items, 13, 50)).toMatchObject({ page: 13, pages: 13 })
-        expect(paginate(items, 13, 50).items).toHaveLength(20)
-        expect(paginate(items, 99, 50).page).toBe(13)
-        expect(paginate([], 1, 50)).toMatchObject({ page: 1, pages: 1 })
+    it('répartition par statut dans l’ordre du cycle', () => {
+        expect(statusBreakdown(rows, 1)).toEqual([
+            { status: 'EN ATTENTE', count: 1 },
+            { status: 'AFFECTE', count: 1 },
+            { status: 'TRANSFERT', count: 1 },
+        ])
+    })
+
+    it('sélection du DataTable : Set d’ids ou lignes', () => {
+        expect(selectedJobIds(new Set(['2', 3, '2']))).toEqual([2, 3])
+        expect(selectedJobIds([{ jobId: 5 }, { _rowId: 6 }])).toEqual([5, 6])
     })
 })

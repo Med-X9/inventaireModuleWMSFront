@@ -1,178 +1,143 @@
 <template>
-    <div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-200 dark:from-slate-900 dark:to-slate-800 p-8">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 md:p-8 mb-6 shadow-lg border border-slate-200 dark:border-slate-700">
-            <div class="flex justify-between items-start flex-wrap gap-4">
-                <div>
-                    <h1 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1">
-                        Transfert des comptages
-                        <span class="text-xl font-semibold text-primary ml-3">{{ reference }}</span>
-                    </h1>
-                    <p class="text-sm text-slate-600 dark:text-slate-400">
-                        Choisissez un comptage, sélectionnez les jobs puis exportez leurs fiches
-                        (assignments au statut PRET ou TRANSFERT).
-                    </p>
-                    <p v-if="warehouseLabel" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Entrepôt :
-                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ warehouseLabel }}</span>
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-slate-100 hover:opacity-90"
-                    @click="goBack"
-                >
-                    Retour au suivi
-                </button>
+    <div class="min-h-screen bg-slate-50 dark:bg-slate-900 p-4 md:p-8 pb-28">
+        <!-- En-tête -->
+        <header class="flex items-start justify-between flex-wrap gap-4 mb-6">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-400 mb-1">
+                    Impression des fiches
+                </p>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">
+                    Transfert des comptages
+                </h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    {{ reference }}<template v-if="warehouseLabel"> · {{ warehouseLabel }}</template>
+                </p>
             </div>
-        </div>
+            <Button variant="secondary" size="sm" @click="goBack">
+                <MdiIcon name="mdi-arrow-left" size="sm" class="mr-1" />
+                Retour au suivi
+            </Button>
+        </header>
 
-        <div v-if="loading" class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+        <div v-if="loading" class="rounded-2xl bg-white dark:bg-slate-800 shadow-sm px-6 py-16 text-center text-slate-500 dark:text-slate-400">
             Chargement des jobs…
         </div>
-        <div v-else-if="errorMessage" class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg px-6 py-8 text-center text-red-600 dark:text-red-400">
-            {{ errorMessage }}
-        </div>
-        <div v-else-if="countingOptions.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg px-6 py-12 text-center text-slate-500 dark:text-slate-400">
-            Aucun comptage à transférer.
-        </div>
-
-        <section
-            v-else
-            class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 overflow-hidden"
+        <Alert v-else-if="errorMessage" type="error" title="Chargement impossible" :message="errorMessage" />
+        <div
+            v-else-if="options.length === 0"
+            class="rounded-2xl bg-white dark:bg-slate-800 shadow-sm px-6 py-16 text-center"
         >
-            <!-- Sélecteur de comptage (1er, 2e, 3e… selon les comptages présents) -->
-            <div class="flex flex-wrap items-center gap-2 px-6 pt-5" role="tablist" aria-label="Comptage">
-                <button
-                    v-for="option in countingOptions"
-                    :key="option.order"
-                    type="button"
-                    role="tab"
-                    :aria-selected="option.order === selectedOrder"
-                    class="px-4 py-2 text-sm font-medium rounded-lg border transition-colors"
-                    :class="option.order === selectedOrder
-                        ? 'bg-primary-600 text-white border-primary-600'
-                        : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600'"
-                    @click="selectOrder(option.order)"
-                >
-                    {{ option.label }}
-                    <span class="ml-1 opacity-80">({{ option.count }})</span>
-                </button>
-            </div>
+            <MdiIcon name="mdi-check-all" size="lg" class="text-emerald-500 mb-2" />
+            <p class="font-semibold text-slate-800 dark:text-slate-100">Tous les comptages sont terminés</p>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Aucune fiche à imprimer.</p>
+        </div>
 
-            <!-- Barre d'actions -->
-            <div class="flex items-center justify-between flex-wrap gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-700">
-                <div class="flex items-center gap-3 flex-wrap">
-                    <input
-                        v-model="search"
-                        type="search"
-                        placeholder="Rechercher un job, une équipe…"
-                        class="w-64 max-w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
-                    />
-                    <span class="text-sm text-slate-500 dark:text-slate-400">
-                        {{ filteredRows.length }} job(s) · {{ selection.size }} sélectionné(s)
-                    </span>
-                </div>
-                <div class="flex items-center gap-2">
+        <template v-else>
+            <!-- 1. Choix du comptage -->
+            <section class="mb-4">
+                <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">1. Comptage</h2>
+                <div class="flex flex-wrap gap-3" role="tablist" aria-label="Comptage">
                     <button
+                        v-for="option in options"
+                        :key="option.order"
                         type="button"
-                        class="px-3 py-2 text-sm rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-100 hover:opacity-90 disabled:opacity-50"
-                        :disabled="filteredRows.length === 0"
-                        @click="toggleAllFiltered"
+                        role="tab"
+                        :aria-selected="option.order === selectedOrder"
+                        class="min-w-[150px] text-left rounded-xl border-2 px-4 py-3 transition-all"
+                        :class="option.order === selectedOrder
+                            ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/30 shadow-sm'
+                            : 'border-transparent bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 shadow-sm'"
+                        @click="selectOrder(option.order)"
                     >
-                        {{ allFilteredSelected ? 'Tout désélectionner' : `Tout sélectionner (${filteredRows.length})` }}
-                    </button>
-                    <button
-                        type="button"
-                        class="px-4 py-2 text-sm font-medium rounded-lg bg-primary-600 text-white hover:opacity-90 disabled:opacity-50"
-                        :disabled="selection.size === 0 || selectedOrder == null"
-                        @click="openExport"
-                    >
-                        Exporter le {{ selectedOrder != null ? countingLabel(selectedOrder) : 'comptage' }} ({{ selection.size }})
+                        <span class="block text-sm font-semibold text-slate-900 dark:text-white">{{ option.label }}</span>
+                        <span class="block text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">{{ option.count }}</span>
+                        <span class="block text-xs text-slate-500 dark:text-slate-400">job(s) à imprimer</span>
                     </button>
                 </div>
-            </div>
+            </section>
 
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-slate-50 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300">
-                        <tr>
-                            <th class="px-4 py-3 w-10">
-                                <input
-                                    type="checkbox"
-                                    aria-label="Sélectionner la page"
-                                    :checked="pageAllSelected"
-                                    :disabled="pageRows.length === 0"
-                                    @change="togglePage"
-                                />
-                            </th>
-                            <th class="px-4 py-3 text-left font-semibold">Job</th>
-                            <th class="px-4 py-3 text-left font-semibold">Statut du job</th>
-                            <th class="px-4 py-3 text-left font-semibold">Statut du comptage</th>
-                            <th class="px-4 py-3 text-left font-semibold">Équipe</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-                        <tr
-                            v-for="row in pageRows"
-                            :key="row.jobId"
-                            class="hover:bg-slate-50 dark:hover:bg-slate-700/40 cursor-pointer"
-                            @click="toggleRow(row.jobId)"
-                        >
-                            <td class="px-4 py-3">
-                                <input
-                                    type="checkbox"
-                                    :checked="selection.has(row.jobId)"
-                                    @click.stop
-                                    @change="toggleRow(row.jobId)"
-                                />
-                            </td>
-                            <td class="px-4 py-3 font-medium text-slate-900 dark:text-white">{{ row.jobReference }}</td>
-                            <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ row.jobStatus || '-' }}</td>
-                            <td class="px-4 py-3">
-                                <span
-                                    class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                                    :class="statusBadgeClass(assignmentOf(row).status)"
-                                >
-                                    {{ assignmentOf(row).status }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ assignmentOf(row).team || '-' }}</td>
-                        </tr>
-                        <tr v-if="pageRows.length === 0">
-                            <td colspan="5" class="px-4 py-10 text-center text-slate-500 dark:text-slate-400">
-                                Aucun job ne correspond à la recherche.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <!-- 2. Jobs du comptage -->
+            <section class="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 p-4 md:p-6">
+                <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+                    <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        2. Jobs du {{ selectedLabel }}
+                        <span class="font-normal text-slate-500 dark:text-slate-400">— tous sauf terminés</span>
+                    </h2>
+                    <Button variant="primary" size="sm" :disabled="tableRows.length === 0" @click="exportAll">
+                        <MdiIcon name="mdi-file-pdf-box" size="sm" class="mr-1" />
+                        Exporter tout ({{ tableRows.length }})
+                    </Button>
+                </div>
 
-            <!-- Pagination -->
+                <!-- Filtre rapide par statut -->
+                <div class="flex flex-wrap gap-2 mb-4" aria-label="Filtrer par statut">
+                    <button
+                        type="button"
+                        class="rounded-full px-3 py-1 text-xs font-semibold ring-1 transition-colors"
+                        :class="statusFilter === null
+                            ? 'bg-slate-900 text-white ring-slate-900 dark:bg-white dark:text-slate-900 dark:ring-white'
+                            : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:text-slate-200 dark:ring-slate-600'"
+                        @click="setStatusFilter(null)"
+                    >
+                        Tous · {{ allRowsCount }}
+                    </button>
+                    <button
+                        v-for="item in breakdown"
+                        :key="item.status"
+                        type="button"
+                        class="rounded-full px-3 py-1 text-xs font-semibold ring-1 transition-colors"
+                        :class="statusFilter === item.status
+                            ? 'ring-2 ring-primary-600 ' + statusBadgeClass(item.status)
+                            : statusBadgeClass(item.status) + ' opacity-80 hover:opacity-100'"
+                        @click="setStatusFilter(item.status)"
+                    >
+                        {{ item.status }} · {{ item.count }}
+                    </button>
+                </div>
+
+                <DataTable
+                    :key="tableKey"
+                    :columns="columns"
+                    :rowDataProp="tableRows"
+                    :rowSelection="true"
+                    :pagination="true"
+                    :pageSizeProp="50"
+                    :enableDynamicColumns="false"
+                    :enableFiltering="true"
+                    :enableGlobalSearch="true"
+                    :debounceSearch="250"
+                    storageKey="counting_transfer_jobs"
+                    exportTitle="Transfert des comptages"
+                    @selection-changed="onSelectionChanged"
+                />
+            </section>
+        </template>
+
+        <!-- Barre d'action fixe dès qu'une sélection existe -->
+        <transition
+            enter-active-class="transition duration-200 ease-out"
+            enter-from-class="translate-y-full opacity-0"
+            leave-active-class="transition duration-150 ease-in"
+            leave-to-class="translate-y-full opacity-0"
+        >
             <div
-                v-if="pagination.pages > 1"
-                class="flex items-center justify-between gap-3 px-6 py-3 border-t border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300"
+                v-if="selection.length > 0"
+                class="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-800/95 backdrop-blur px-4 md:px-8 py-3"
             >
-                <span>Page {{ pagination.page }} / {{ pagination.pages }}</span>
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 disabled:opacity-50"
-                        :disabled="pagination.page <= 1"
-                        @click="page = pagination.page - 1"
-                    >
-                        Précédent
-                    </button>
-                    <button
-                        type="button"
-                        class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 disabled:opacity-50"
-                        :disabled="pagination.page >= pagination.pages"
-                        @click="page = pagination.page + 1"
-                    >
-                        Suivant
-                    </button>
+                <div class="flex items-center justify-between gap-3 flex-wrap max-w-screen-2xl mx-auto">
+                    <p class="text-sm text-slate-700 dark:text-slate-200">
+                        <span class="font-bold">{{ selection.length }}</span> job(s) sélectionné(s) · {{ selectedLabel }}
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <Button variant="secondary" size="sm" @click="clearSelection">Annuler</Button>
+                        <Button variant="primary" size="sm" @click="exportSelection">
+                            <MdiIcon name="mdi-file-pdf-box" size="sm" class="mr-1" />
+                            Exporter la sélection ({{ selection.length }})
+                        </Button>
+                    </div>
                 </div>
             </div>
-        </section>
+        </transition>
 
         <InventoryJobsPdfExportModal
             v-model="showModal"
@@ -181,23 +146,27 @@
             export-mode="inventory"
             :job-ids="exportJobIds"
             :counting-order="exportOrder"
+            :assignment-statuses="NOT_FINISHED_STATUSES"
+            :job-statuses="[]"
         />
     </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { Alert, Button, DataTable } from '@SMATCH-Digital-dev/vue-system-design'
+import type { DataTableColumn } from '@SMATCH-Digital-dev/vue-system-design'
+import MdiIcon from '@/components/MdiIcon.vue'
 import InventoryJobsPdfExportModal from '@/components/Inventory/InventoryJobsPdfExportModal.vue'
+import { statusBadgeClass, usePdfExportJobs } from '@/composables/usePdfExportJobs'
 import {
-    TRANSFER_STATUSES,
-    statusBadgeClass,
-    usePdfExportJobs,
-    type PdfExportAssignment,
-    type PdfExportRow
-} from '@/composables/usePdfExportJobs'
-import { countingLabel, paginate, transferCountingOptions, transferRowsFor } from '@/utils/countingTransfer'
-
-const PAGE_SIZE = 50
+    NOT_FINISHED_STATUSES,
+    countingLabel,
+    countingOptions,
+    selectedJobIds,
+    statusBreakdown,
+    tableRowsFor
+} from '@/utils/countingTransfer'
 
 const props = defineProps<{ reference: string; warehouse: string }>()
 
@@ -205,76 +174,84 @@ const { inventoryId, warehouseLabel, rows, loading, errorMessage, load, goBack }
     usePdfExportJobs(props.reference, props.warehouse)
 
 const selectedOrder = ref<number | null>(null)
-const search = ref('')
-const page = ref(1)
-/** Jobs sélectionnés pour le comptage choisi (vidée au changement de comptage) */
-const selection = ref<Set<number>>(new Set())
+const statusFilter = ref<string | null>(null)
+const selection = ref<number[]>([])
 const showModal = ref(false)
 const exportOrder = ref<number | null>(null)
 const exportJobIds = ref<number[]>([])
 
-const countingOptions = computed(() => transferCountingOptions(rows.value, TRANSFER_STATUSES))
-const filteredRows = computed(() => transferRowsFor(rows.value, selectedOrder.value, TRANSFER_STATUSES, search.value))
-const pagination = computed(() => paginate(filteredRows.value, page.value, PAGE_SIZE))
-const pageRows = computed(() => pagination.value.items)
+const options = computed(() => countingOptions(rows.value))
+const selectedLabel = computed(() => (selectedOrder.value != null ? countingLabel(selectedOrder.value) : 'comptage'))
+const breakdown = computed(() => statusBreakdown(rows.value, selectedOrder.value))
+const allRowsCount = computed(() => breakdown.value.reduce((sum, b) => sum + b.count, 0))
+const tableRows = computed(() => tableRowsFor(rows.value, selectedOrder.value, statusFilter.value))
+/** Nouveau tableau (sélection vidée) à chaque changement de comptage, de filtre ou « Annuler » */
+const tableNonce = ref(0)
+const tableKey = computed(() => `${selectedOrder.value ?? 'none'}-${statusFilter.value ?? 'all'}-${tableNonce.value}`)
 
-const assignmentOf = (row: PdfExportRow): PdfExportAssignment =>
-    row.byOrder[selectedOrder.value ?? -1] ?? { status: '-', team: '' }
+const STATUS_BADGES = NOT_FINISHED_STATUSES.map((value) => ({
+    value,
+    class: `inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${statusBadgeClass(value)}`
+}))
 
-// Premier comptage disponible sélectionné par défaut (et si le comptage choisi disparaît)
-watch(countingOptions, (options) => {
-    if (!options.some((o) => o.order === selectedOrder.value)) {
-        selectedOrder.value = options[0]?.order ?? null
+const columns = computed<DataTableColumn[]>(() => [
+    { field: 'job', headerName: 'Job', sortable: true, filterable: true, dataType: 'text', width: 180, icon: 'mdi-briefcase-outline' },
+    {
+        field: 'status',
+        headerName: `Statut du ${selectedLabel.value}`,
+        sortable: true,
+        filterable: true,
+        dataType: 'select',
+        width: 180,
+        icon: 'mdi-tag-outline',
+        badgeStyles: STATUS_BADGES
+    },
+    { field: 'team', headerName: 'Équipe', sortable: true, filterable: true, dataType: 'text', width: 200, icon: 'mdi-account-group-outline' },
+    { field: 'jobStatus', headerName: 'Statut du job', sortable: true, filterable: true, dataType: 'text', width: 160, icon: 'mdi-progress-check' }
+])
+
+// Premier comptage disponible par défaut (ou si le comptage choisi n'a plus de jobs)
+watch(options, (list) => {
+    if (!list.some((o) => o.order === selectedOrder.value)) {
+        selectedOrder.value = list[0]?.order ?? null
     }
 }, { immediate: true })
 
-watch(search, () => {
-    page.value = 1
+// La sélection appartient au tableau courant : vidée quand il change
+watch(tableKey, () => {
+    selection.value = []
 })
 
 function selectOrder(order: number) {
     if (order === selectedOrder.value) return
+    statusFilter.value = null
     selectedOrder.value = order
-    selection.value = new Set()
-    search.value = ''
-    page.value = 1
 }
 
-function toggleRow(jobId: number) {
-    const next = new Set(selection.value)
-    if (next.has(jobId)) next.delete(jobId)
-    else next.add(jobId)
-    selection.value = next
+function setStatusFilter(status: string | null) {
+    statusFilter.value = statusFilter.value === status ? null : status
 }
 
-const pageAllSelected = computed(
-    () => pageRows.value.length > 0 && pageRows.value.every((r) => selection.value.has(r.jobId))
-)
-
-function togglePage() {
-    const next = new Set(selection.value)
-    const select = !pageAllSelected.value
-    pageRows.value.forEach((r) => (select ? next.add(r.jobId) : next.delete(r.jobId)))
-    selection.value = next
+function onSelectionChanged(value: Set<string | number> | Array<{ jobId?: number; _rowId?: number | string }>) {
+    // Ne garder que des jobs encore affichés
+    const visible = new Set(tableRows.value.map((r) => r.jobId))
+    selection.value = selectedJobIds(value).filter((id) => visible.has(id))
 }
 
-const allFilteredSelected = computed(
-    () => filteredRows.value.length > 0 && filteredRows.value.every((r) => selection.value.has(r.jobId))
-)
-
-function toggleAllFiltered() {
-    const next = new Set(selection.value)
-    const select = !allFilteredSelected.value
-    filteredRows.value.forEach((r) => (select ? next.add(r.jobId) : next.delete(r.jobId)))
-    selection.value = next
+function clearSelection() {
+    // Nouveau tableau = cases décochées ; le watch sur tableKey vide la sélection
+    tableNonce.value += 1
 }
 
-function openExport() {
-    if (selection.value.size === 0 || selectedOrder.value == null) return
+function openExport(jobIds: number[]) {
+    if (selectedOrder.value == null || jobIds.length === 0) return
     exportOrder.value = selectedOrder.value
-    exportJobIds.value = Array.from(selection.value)
+    exportJobIds.value = jobIds
     showModal.value = true
 }
+
+const exportSelection = () => openExport(selection.value)
+const exportAll = () => openExport(tableRows.value.map((r) => r.jobId))
 
 onMounted(() => {
     void load()
