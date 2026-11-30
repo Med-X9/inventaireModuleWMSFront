@@ -46,6 +46,7 @@ export type RunInventoryJobsPdfParams =
           inventoryId: number
           jobIds?: number[]
           countingOrder?: number | null
+          countingOrders?: number[]
           assignmentStatuses?: string[]
           jobStatuses?: string[]
       }
@@ -117,6 +118,7 @@ export function useInventoryJobsPdfAsyncRunner() {
                     : await InventoryService.startInventoryJobsPdfAsync(params.inventoryId, {
                           jobIds: params.jobIds,
                           countingOrder: params.countingOrder,
+                          countingOrders: params.countingOrders,
                           assignmentStatuses: params.assignmentStatuses,
                           jobStatuses: params.jobStatuses
                       })

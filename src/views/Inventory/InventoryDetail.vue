@@ -337,6 +337,7 @@
                     export-mode="inventory"
                     :inventory-id="inventoryIdResolved"
                     :inventory-reference="inventory?.reference ?? null"
+                    :counting-orders="[1, 2]"
                 />
 
                 <!-- Modal import planning (MAGASIN) — même API que Gestion inventaire -->

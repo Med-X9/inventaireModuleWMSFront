@@ -81,6 +81,8 @@ const props = withDefaults(
         jobIds?: number[]
         /** Transfert du Ne comptage : uniquement les assignments de cet ordre (mode `inventory`) */
         countingOrder?: number | null
+        /** Plusieurs ordres de comptage (mode `inventory`), ex. [1, 2] */
+        countingOrders?: number[]
         /** Statuts d'assignment à exporter (mode `inventory`, défaut serveur : PRET, TRANSFERT) */
         assignmentStatuses?: string[]
         /** Statuts de job (mode `inventory`, [] = pas de filtre) */
@@ -195,6 +197,7 @@ async function startFlow() {
                 inventoryId: invId,
                 jobIds: props.jobIds?.length ? props.jobIds : undefined,
                 countingOrder: props.countingOrder,
+                countingOrders: props.countingOrders,
                 assignmentStatuses: props.assignmentStatuses,
                 jobStatuses: props.jobStatuses
             })

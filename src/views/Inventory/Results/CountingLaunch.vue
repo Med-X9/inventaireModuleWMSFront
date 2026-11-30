@@ -157,12 +157,24 @@
                 </div>
             </aside>
         </div>
+
+        <!-- Après le lancement : export PDF des fiches du comptage N pour les jobs lancés -->
+        <InventoryJobsPdfExportModal
+            v-model="showPdfModal"
+            export-mode="inventory"
+            :inventory-id="inventoryId"
+            :inventory-reference="props.reference"
+            :job-ids="launchedJobIds"
+            :counting-order="launchedOrder"
+        />
     </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useCountingLaunch } from '@/composables/useCountingLaunch'
+import InventoryJobsPdfExportModal from '@/components/Inventory/InventoryJobsPdfExportModal.vue'
+import { launchedPdfExport } from '@/utils/countingLaunchPdf'
 
 const props = defineProps<{ reference: string; warehouse: string }>()
 
@@ -185,14 +197,33 @@ const {
     toggleGroup,
     load,
     launch,
-    goToResults
+    goToResults,
+    inventoryId
 } = useCountingLaunch(props.reference, props.warehouse)
 
+const showPdfModal = ref(false)
+const launchedOrder = ref<number | null>(null)
+const launchedJobIds = ref<number[]>([])
+
 async function onLaunch() {
+    // Mémoriser le lot avant le lancement (la liste des jobs est rechargée ensuite)
+    const batch = launchedPdfExport(selectedOrder.value, selectedJobs.value.map((j) => j.jobId))
     if (await launch()) {
-        goToResults()
+        if (batch) {
+            // Proposer tout de suite les fiches PDF du comptage N lancé
+            launchedOrder.value = batch.countingOrder
+            launchedJobIds.value = batch.jobIds
+            showPdfModal.value = true
+        } else {
+            goToResults()
+        }
     }
 }
+
+// Export fait ou fenêtre fermée : retour aux résultats
+watch(showPdfModal, (open, wasOpen) => {
+    if (wasOpen && !open) goToResults()
+})
 
 onMounted(() => {
     void load()

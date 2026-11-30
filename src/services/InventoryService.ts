@@ -1065,6 +1065,8 @@ export class InventoryService {
             jobIds?: number[]
             /** Transfert du Ne comptage : uniquement les assignments de cet ordre */
             countingOrder?: number | null
+            /** Plusieurs ordres de comptage (ex. [1, 2] : 1er et 2e comptages transférés) */
+            countingOrders?: number[]
             /** Statuts d'assignment à exporter (défaut serveur : PRET, TRANSFERT) */
             assignmentStatuses?: string[]
             /** Statuts de job ([] = ne pas filtrer ; défaut serveur : PRET, TRANSFERT) */
@@ -1081,6 +1083,9 @@ export class InventoryService {
         }
         if (options?.countingOrder) {
             body.counting_order = options.countingOrder
+        }
+        if (options?.countingOrders?.length) {
+            body.counting_orders = options.countingOrders
         }
         if (options?.assignmentStatuses?.length) {
             body.assignment_statuses = options.assignmentStatuses

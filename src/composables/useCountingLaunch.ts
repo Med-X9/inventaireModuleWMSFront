@@ -208,6 +208,7 @@ export function useCountingLaunch(inventoryReference: string, warehouseParam: st
         toggleGroup,
         load,
         launch,
-        goToResults
+        goToResults,
+        inventoryId
     }
 }
