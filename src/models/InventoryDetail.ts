@@ -39,6 +39,10 @@ export interface InventoryMagasin {
     status_date_termine?: string | null
     status_date_analyse?: string | null
     status_date_cloture?: string | null
+    /** État de stock (stock théorique) importé pour ce magasin */
+    stock_imported?: boolean
+    /** Nombre de lignes de stock théorique importées */
+    stock_lines?: number
 }
 
 /** Statuts possibles du Setting magasin */
@@ -66,6 +70,10 @@ export interface WarehouseSettingStatusData {
     status_date_termine?: string | null
     status_date_analyse?: string | null
     status_date_cloture?: string | null
+    /** État de stock (stock théorique) importé pour ce magasin */
+    stock_imported?: boolean
+    /** Nombre de lignes de stock théorique importées */
+    stock_lines?: number
 }
 
 export interface WarehouseSettingStatusResponse {

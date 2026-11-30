@@ -38,12 +38,14 @@ import type { ActionConfig, DataTableColumn, TabOption } from '@SMATCH-Digital-d
 import { singleFlight } from '@/composables/useAsyncAction'
 import { canUseButton, canUseWarehouseAction } from '@/constants/roles'
 import { getUserRoles } from '@/utils/rbac'
+import { STOCK_IMPORT_BADGE_STYLES, stockImportLabel } from '@/utils/stockImportStatus'
 
 interface MagasinTableRow extends InventoryMagasin {
     _rowId: string | number
     status_label: string
     date_label: string
     status_date_lancement_label: string
+    stock_import_label: string
 }
 
 // ===== INTERFACES =====
@@ -416,6 +418,8 @@ export function useInventoryDetail(inventoryReference: string) {
             status_date_lancement_label: magasin.status_date_lancement
                 ? formatDate(magasin.status_date_lancement)
                 : '—',
+            stock_import_label: stockImportLabel(magasin),
+            stock_lines: magasin.stock_lines ?? 0,
         }))
     )
 
@@ -485,6 +489,25 @@ export function useInventoryDetail(inventoryReference: string) {
             dataType: 'text',
             width: 150,
             icon: 'mdi-play-outline',
+        },
+        {
+            field: 'stock_import_label',
+            headerName: 'État de stock',
+            sortable: true,
+            filterable: true,
+            dataType: 'select',
+            width: 140,
+            icon: 'mdi-database-import-outline',
+            badgeStyles: [...STOCK_IMPORT_BADGE_STYLES],
+        },
+        {
+            field: 'stock_lines',
+            headerName: 'Lignes stock',
+            sortable: true,
+            filterable: true,
+            dataType: 'number',
+            width: 120,
+            icon: 'mdi-format-list-numbered',
         },
     ])
 
