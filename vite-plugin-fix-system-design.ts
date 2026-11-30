@@ -4,6 +4,21 @@ import { resolve } from 'path';
 
 const PATCHED_MODULE_ID = '\0smatch-vue-system-design-patched';
 
+const APP_LOGOUT_CALL =
+    '(typeof globalThis!=="undefined"&&globalThis.__appLogout?globalThis.__appLogout():void 0)'
+
+/**
+ * Le bouton « Déconnexion » de l'AppLayout du package fait `<router>.push("/login")` : il ne
+ * supprime pas le jeton, et le routeur renvoie aussitôt vers l'accueil (utilisateur toujours
+ * authentifié). On le remplace par l'appel à `globalThis.__appLogout` (main.ts).
+ *
+ * Le nom de la variable du routeur change d'une version minifiée à l'autre (`p` en 2.0.x,
+ * `M` en 2.4.4) : on remplace donc `<identifiant>.push("/login")` quel que soit l'identifiant.
+ */
+export function patchLogoutRedirect(code: string): string {
+    return code.replace(/\b[A-Za-z_$][\w$]*\.push\(\s*["']\/login["']\s*\)/g, APP_LOGOUT_CALL)
+}
+
 /**
  * Plugin Vite pour corriger les bugs du package @SMATCH-Digital-dev/vue-system-design
  * 
@@ -140,12 +155,7 @@ export function fixSystemDesignImports(): Plugin {
                 }
 
                 // 5. Logout AppLayout : /login n'existe pas → déléguer à __appLogout (main.ts)
-                if (code.includes('p.push("/login")')) {
-                    code = code.replace(
-                        /p\.push\("\/login"\)/g,
-                        '(typeof globalThis!=="undefined"&&globalThis.__appLogout?globalThis.__appLogout():void 0)'
-                    );
-                }
+                code = patchLogoutRedirect(code)
 
                 return { code, map: null };
             }
