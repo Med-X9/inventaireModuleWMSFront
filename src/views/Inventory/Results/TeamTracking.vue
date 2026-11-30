@@ -15,13 +15,24 @@
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ warehouseLabel }}</span>
                     </p>
                 </div>
-                <button
-                    type="button"
-                    class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-slate-100 hover:opacity-90"
-                    @click="goToJobTracking"
-                >
-                    Retour au suivi des jobs
-                </button>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button
+                        v-if="showDeviceSupervision"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 ring-1 ring-slate-200 dark:ring-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600"
+                        @click="goToDeviceSupervision"
+                    >
+                        <MdiIcon name="mdi-cellphone-wireless" size="sm" />
+                        Supervision PDA
+                    </button>
+                    <button
+                        type="button"
+                        class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-200 dark:bg-slate-600 text-slate-800 dark:text-slate-100 hover:opacity-90"
+                        @click="goToJobTracking"
+                    >
+                        Retour au suivi des jobs
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -48,6 +59,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import MdiIcon from '@/components/MdiIcon.vue'
+import { canAccessRoute } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
+import { canOpenDeviceSupervision, deviceSupervisionLink } from '@/utils/deviceSupervisionLink'
 import { DataTable } from '@SMATCH-Digital-dev/vue-system-design'
 import type { ActionConfig } from '@SMATCH-Digital-dev/vue-system-design'
 import TeamReassignDialog from '@/components/Inventory/TeamReassignDialog.vue'
@@ -73,6 +88,11 @@ const actions: ActionConfig<TeamTrackingRow>[] = [
         show: (row) => row.rawJobs.some((j) => j.status !== 'TERMINE')
     }
 ]
+
+const showDeviceSupervision = canOpenDeviceSupervision(canAccessRoute, getUserRoles())
+const goToDeviceSupervision = () => {
+    void router.push(deviceSupervisionLink(router.currentRoute.value.fullPath))
+}
 
 const goToJobTracking = () => {
     void router.push({

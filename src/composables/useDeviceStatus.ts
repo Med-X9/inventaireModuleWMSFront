@@ -3,19 +3,13 @@
  *
  * API : GET /web/api/devices/status/ — rafraîchissement automatique toutes les 30 s.
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import type { DataTableColumn } from '@SMATCH-Digital-dev/vue-system-design'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { DeviceService } from '@/services/DeviceService'
 import { logger } from '@/services/loggerService'
 import { toDeviceStatusRow } from '@/utils/deviceStatusFormat'
 import type { DeviceStatusFilter, DeviceStatusMeta, DeviceStatusRow } from '@/models/Device'
 
 export const DEVICE_STATUS_REFRESH_MS = 30_000
-
-const DEVICE_STATUS_BADGE: Record<string, string> = {
-    online: 'inline-flex items-center rounded-md bg-emerald-500 px-2 py-1 text-xs font-medium text-white',
-    offline: 'inline-flex items-center rounded-md bg-red-500 px-2 py-1 text-xs font-medium text-white',
-}
 
 export function useDeviceStatus() {
     const rows = ref<DeviceStatusRow[]>([])
@@ -25,37 +19,6 @@ export function useDeviceStatus() {
     const statusFilter = ref<DeviceStatusFilter>('all')
     const autoRefresh = ref(true)
     let timer: ReturnType<typeof setInterval> | null = null
-
-    const columns = computed<DataTableColumn[]>(() => [
-        {
-            headerName: 'Statut',
-            field: 'statusLabel',
-            sortable: true,
-            filterable: true,
-            dataType: 'text',
-            width: 130,
-            cellRenderer: ((paramsOrValue: any, column?: any, row?: any) => {
-                const data = (row && column ? row : paramsOrValue?.data ?? paramsOrValue) as DeviceStatusRow | null
-                if (!data || typeof data !== 'object') return '-'
-                return `<span class="${DEVICE_STATUS_BADGE[data.status] ?? DEVICE_STATUS_BADGE.offline}">${data.statusLabel}</span>`
-            }) as any,
-        } as any,
-        { headerName: 'Appareil', field: 'device', sortable: true, filterable: true, dataType: 'text', width: 220 },
-        { headerName: 'Utilisateur', field: 'user', sortable: true, filterable: true, dataType: 'text', width: 180 },
-        { headerName: 'Entrepôt', field: 'warehouse', sortable: true, filterable: true, dataType: 'text', width: 190 },
-        { headerName: 'Inventaire', field: 'inventory', sortable: true, filterable: true, dataType: 'text', width: 170 },
-        { headerName: 'Batterie', field: 'battery', sortable: true, filterable: true, dataType: 'text', width: 150 },
-        { headerName: 'Version app', field: 'appVersion', sortable: true, filterable: true, dataType: 'text', width: 130 },
-        {
-            headerName: 'Dernier signal',
-            field: 'lastSeen',
-            sortable: true,
-            filterable: false,
-            dataType: 'text',
-            width: 150,
-            description: 'Temps écoulé depuis le dernier heartbeat du PDA',
-        },
-    ])
 
     async function load() {
         loading.value = true
@@ -93,5 +56,5 @@ export function useDeviceStatus() {
     watch(autoRefresh, startTimer)
     onBeforeUnmount(stopTimer)
 
-    return { rows, meta, columns, loading, errorMessage, statusFilter, autoRefresh, load, startTimer }
+    return { rows, meta, loading, errorMessage, statusFilter, autoRefresh, load, startTimer }
 }

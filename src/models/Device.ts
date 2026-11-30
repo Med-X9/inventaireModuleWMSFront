@@ -52,6 +52,9 @@ export interface DeviceStatusRow {
     inventory: string
     battery: string
     batteryLevel: number | null
+    isCharging: boolean
+    /** Nom de l'appareil (label), null si non renseigné */
+    label: string | null
     appVersion: string
     lastSeen: string
     lastSeenAt: string

@@ -33,9 +33,34 @@ export function toDeviceStatusRow(row: DeviceStatusApiRow): DeviceStatusRow {
         inventory: row.inventory ? row.inventory.reference || row.inventory.label : '-',
         battery: formatBattery(row.battery_level, row.is_charging),
         batteryLevel: row.battery_level,
+        isCharging: row.is_charging,
+        label: row.label,
         appVersion: row.app_version || '-',
         lastSeen: formatSecondsAgo(row.seconds_since_last_seen),
         lastSeenAt: row.last_seen_at,
         secondsSinceLastSeen: row.seconds_since_last_seen,
     }
+}
+
+export type BatteryTone = 'good' | 'medium' | 'low' | 'unknown'
+
+/** Couleur de la batterie : ≥ 50 % bon, 20–49 % moyen, < 20 % faible */
+export function batteryTone(level: number | null | undefined): BatteryTone {
+    if (level === null || level === undefined || Number.isNaN(level)) return 'unknown'
+    if (level >= 50) return 'good'
+    if (level >= 20) return 'medium'
+    return 'low'
+}
+
+/** Niveau borné 0–100 pour le remplissage de l'icône (0 si inconnu) */
+export function batteryFillPercent(level: number | null | undefined): number {
+    if (level === null || level === undefined || Number.isNaN(level)) return 0
+    return Math.min(100, Math.max(0, Math.round(level)))
+}
+
+/** Initiales pour l'avatar de l'utilisateur (« Mohammed Alami » -> « MA ») */
+export function initials(name: string | null | undefined): string {
+    const parts = String(name ?? '').trim().split(/[\s._-]+/).filter(Boolean)
+    if (parts.length === 0 || parts[0] === '-') return '?'
+    return (parts[0][0] + (parts[1]?.[0] ?? '')).toUpperCase()
 }

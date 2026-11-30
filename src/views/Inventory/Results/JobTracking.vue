@@ -121,6 +121,9 @@ import { useJobTracking, type JobTrackingRow } from '@/composables/useJobTrackin
 import { bindDataTableServerEvents } from '@/composables/dataTable/bindDataTableServerEvents'
 import { alertService } from '@/services/alertService'
 import { parsePositiveInventoryId } from '@/services/InventoryService'
+import { canAccessRoute } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
+import { canOpenDeviceSupervision, deviceSupervisionLink } from '@/utils/deviceSupervisionLink'
 
 // ===== IMPORTS STORES =====
 import { useWarehouseStore } from '@/stores/warehouse'
@@ -397,6 +400,16 @@ const actionButtons = computed<ButtonGroupButton[]>(() => {
         disabled: storeLoading.value,
         visible: true,
         onClick: () => printJobs()
+    })
+
+    buttons.push({
+        id: 'device-supervision',
+        label: 'Supervision PDA',
+        icon: 'mdi-cellphone-wireless',
+        variant: 'default',
+        class: ACTION_BUTTON_CLASS,
+        visible: canOpenDeviceSupervision(canAccessRoute, getUserRoles()),
+        onClick: () => { void router.push(deviceSupervisionLink(router.currentRoute.value.fullPath)) }
     })
 
     return buttons

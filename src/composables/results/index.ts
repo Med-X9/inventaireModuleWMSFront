@@ -84,6 +84,9 @@ import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import i18n from '@/i18n'
 import { singleFlight } from '@/composables/useAsyncAction'
+import { canAccessRoute } from '@/constants/roles'
+import { getUserRoles } from '@/utils/rbac'
+import { canOpenDeviceSupervision, deviceSupervisionLink } from '@/utils/deviceSupervisionLink'
 
 /**
  * Configuration d'initialisation du composable useInventoryResults
@@ -2475,6 +2478,16 @@ export function useInventoryResults(config?: UseInventoryResultsConfig) {
             disabled: !inventoryId.value || !selectedStore.value || exportResultsLoading.value,
             visible: !!inventoryId.value && !!selectedStore.value,
             onClick: () => handleExportResultsData()
+        })
+
+        buttons.push({
+            id: 'device-supervision',
+            label: 'Supervision PDA',
+            icon: 'mdi-cellphone-wireless',
+            variant: 'default',
+            class: ACTION_BUTTON_CLASS,
+            visible: canOpenDeviceSupervision(canAccessRoute, getUserRoles()),
+            onClick: () => { if (routerInstance) void routerInstance.push(deviceSupervisionLink(routerInstance.currentRoute.value.fullPath)) }
         })
 
         return buttons.filter(b => b.visible !== false)
