@@ -26,7 +26,18 @@ function pollDelayMs(iteration: number): number {
     return 2000
 }
 
-const POLL_TIMEOUT_MS = 5 * 60 * 1000
+/** Au-delà du délai backend (10 min) qui passe une tâche bloquée en ERROR : on lit son message */
+const POLL_TIMEOUT_MS = 12 * 60 * 1000
+
+/** Erreurs réseau / serveur temporaires tolérées pendant le suivi avant d'abandonner */
+const MAX_CONSECUTIVE_POLL_ERRORS = 3
+
+/** Erreur temporaire (réseau, 5xx, 429) : le poll suivant peut réussir */
+export function isTransientPollError(e: unknown): boolean {
+    const status = (e as { response?: { status?: number } })?.response?.status
+    if (status === undefined) return true // Network Error / timeout : pas de réponse
+    return status >= 500 || status === 429
+}
 
 /** Même poll GET pour toutes les tâches PDF d’inventaire */
 export type RunInventoryJobsPdfParams =
@@ -119,6 +130,7 @@ export function useInventoryJobsPdfAsyncRunner() {
 
             const pollStart = Date.now()
             let iter = 0
+            let consecutiveErrors = 0
             while (Date.now() - pollStart < POLL_TIMEOUT_MS) {
                 if (cancelled.value || myToken !== runToken) {
                     return null
@@ -129,7 +141,20 @@ export function useInventoryJobsPdfAsyncRunner() {
                     return null
                 }
 
-                const st = await InventoryService.getPdfTaskStatus(taskId)
+                let st: Awaited<ReturnType<typeof InventoryService.getPdfTaskStatus>>
+                try {
+                    st = await InventoryService.getPdfTaskStatus(taskId)
+                    consecutiveErrors = 0
+                } catch (pollError: unknown) {
+                    // La tâche continue côté serveur : une coupure réseau ne doit pas tout arrêter
+                    consecutiveErrors += 1
+                    if (!isTransientPollError(pollError) || consecutiveErrors > MAX_CONSECUTIVE_POLL_ERRORS) {
+                        throw pollError
+                    }
+                    logger.warn(`Suivi PDF : erreur temporaire (${consecutiveErrors}/${MAX_CONSECUTIVE_POLL_ERRORS}), nouvel essai`)
+                    statusLabel.value = 'Connexion instable, nouvel essai…'
+                    continue
+                }
                 taskStatus.value = st.status
                 statusLabel.value = labelForTaskStatus(st.status)
 

@@ -7,6 +7,7 @@ import type { PlanningManagementResponse } from '@/models/PlanningManagement';
 import { logger } from '@/services/loggerService';
 import { normalizeDataTableResponse, convertUnifiedToStandardDataTable } from '@/utils/dataTableResponseNormalizer';
 import type { UnifiedDataTableResponse } from '@/utils/dataTableResponseNormalizer';
+import { normalizePdfDownloadUrl } from '@/utils/pdfDownloadUrl';
 
 // Interface pour la réponse paginée REST API
 interface PaginatedResponse<T> {
@@ -1115,7 +1116,9 @@ export class InventoryService {
      * Télécharge le binaire PDF depuis l'URL retournée par la tâche (Bearer via intercepteur).
      * L'URL peut être absolue ou chemin relatif sous la même origine que l'API.
      */
-    static async fetchPdfFromDownloadUrl(url: string): Promise<InventoryJobsPdfResult> {
+    static async fetchPdfFromDownloadUrl(rawUrl: string): Promise<InventoryJobsPdfResult> {
+        // Même hôte que la page -> chemin relatif (évite le Mixed Content http/https)
+        const url = normalizePdfDownloadUrl(rawUrl)
         const base = String(API.baseURL || '').replace(/\/$/, '')
         const resolved = url.startsWith('http://') || url.startsWith('https://')
             ? url
