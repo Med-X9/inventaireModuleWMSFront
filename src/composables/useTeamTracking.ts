@@ -8,12 +8,18 @@ import type { DataTableColumn } from '@SMATCH-Digital-dev/vue-system-design'
 import axiosInstance from '@/utils/axiosConfig'
 import { logger } from '@/services/loggerService'
 import { useInventoryStore } from '@/stores/inventory'
+import { formatDuration, formatJobDuration } from '@/utils/durationFormat'
 
 interface TeamJobApi {
     job_id: number
     job_reference: string
     counting_order: number | null
     status: 'EN ATTENTE' | 'ENTAME' | 'TERMINE' | 'BLOQUE'
+    entame_date?: string | null
+    termine_date?: string | null
+    /** Secondes entre entame et fin (jusqu'à maintenant si en cours), null si non entamé */
+    duration_seconds?: number | null
+    duration_in_progress?: boolean
 }
 
 interface TeamApi {
@@ -26,6 +32,8 @@ interface TeamApi {
     jobs_termine: number
     jobs_bloque: number
     jobs_total: number
+    total_duration_seconds?: number | null
+    average_duration_seconds?: number | null
 }
 
 export interface TeamTrackingRow {
@@ -39,9 +47,13 @@ export interface TeamTrackingRow {
     jobsEntame: number
     jobsTermine: number
     jobsBloque: number
+    tempsTotal: string
+    tempsMoyen: string
 }
 
 const MARK = '●'
+const formatDateTime = (iso: string | null | undefined) =>
+    iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-'
 const countingLabel = (order: number | null) => (order === 1 ? '1er' : order ? `${order}e` : '-')
 
 export function useTeamTracking(inventoryReference: string, warehouseParam: string) {
@@ -81,14 +93,35 @@ export function useTeamTracking(inventoryReference: string, warehouseParam: stri
                     { field: 'enAttente', headerName: 'EN ATTENTE', sortable: true, filterable: false, width: 120 },
                     { field: 'entame', headerName: 'ENTAME', sortable: true, filterable: false, width: 110 },
                     { field: 'termine', headerName: 'TERMINE', sortable: true, filterable: false, width: 110 },
-                    { field: 'bloque', headerName: 'BLOQUE', sortable: true, filterable: false, width: 110 }
+                    { field: 'bloque', headerName: 'BLOQUE', sortable: true, filterable: false, width: 110 },
+                    { field: 'debut', headerName: 'Entamé à', sortable: true, filterable: false, width: 140 },
+                    { field: 'fin', headerName: 'Terminé à', sortable: true, filterable: false, width: 140 },
+                    { field: 'tempsPasse', headerName: 'Temps passé', sortable: true, filterable: false, width: 170 }
                 ]
             }
         } as any,
         { headerName: 'Jobs en attente', field: 'jobsEnAttente', sortable: true, filterable: true, dataType: 'number', width: 150 },
         { headerName: 'Jobs entamés', field: 'jobsEntame', sortable: true, filterable: true, dataType: 'number', width: 150 },
         { headerName: 'Jobs terminés', field: 'jobsTermine', sortable: true, filterable: true, dataType: 'number', width: 150 },
-        { headerName: 'Jobs bloqués', field: 'jobsBloque', sortable: true, filterable: true, dataType: 'number', width: 150 }
+        { headerName: 'Jobs bloqués', field: 'jobsBloque', sortable: true, filterable: true, dataType: 'number', width: 150 },
+        {
+            headerName: 'Temps total',
+            field: 'tempsTotal',
+            sortable: true,
+            filterable: false,
+            dataType: 'text',
+            width: 150,
+            description: 'Somme des temps entre entame et fin des jobs terminés'
+        },
+        {
+            headerName: 'Temps moyen / job',
+            field: 'tempsMoyen',
+            sortable: true,
+            filterable: false,
+            dataType: 'text',
+            width: 160,
+            description: 'Temps moyen entre entame et fin, jobs terminés'
+        }
     ])
 
     async function load() {
@@ -126,12 +159,17 @@ export function useTeamTracking(inventoryReference: string, warehouseParam: stri
                     enAttente: j.status === 'EN ATTENTE' ? MARK : '',
                     entame: j.status === 'ENTAME' ? MARK : '',
                     termine: j.status === 'TERMINE' ? MARK : '',
-                    bloque: j.status === 'BLOQUE' ? MARK : ''
+                    bloque: j.status === 'BLOQUE' ? MARK : '',
+                    debut: formatDateTime(j.entame_date),
+                    fin: formatDateTime(j.termine_date),
+                    tempsPasse: formatJobDuration(j.duration_seconds, !!j.duration_in_progress)
                 })),
                 jobsEnAttente: t.jobs_en_attente,
                 jobsEntame: t.jobs_entame,
                 jobsTermine: t.jobs_termine,
-                jobsBloque: t.jobs_bloque
+                jobsBloque: t.jobs_bloque,
+                tempsTotal: formatDuration(t.total_duration_seconds),
+                tempsMoyen: formatDuration(t.average_duration_seconds)
             }))
         } catch (error: any) {
             logger.error('Erreur chargement du suivi par équipe', error)
