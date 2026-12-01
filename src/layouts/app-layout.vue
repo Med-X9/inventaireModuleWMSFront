@@ -30,6 +30,9 @@
             :show-footer="true"
             :sidebar-items="sidebarItems"
             header-title="Prolog IMS"
+            header-surface="solid"
+            :header-shell-theme="headerShellTheme"
+            :sidebar-shell-theme="sidebarShellTheme"
             :logo="LogoComponent"
             class="main-container text-black dark:text-white-dark"
         >
@@ -52,6 +55,7 @@
     import { ref, onMounted, computed, markRaw } from 'vue';
     // Composant AppLayout du package
     import { AppLayout } from '@SMATCH-Digital-dev/vue-system-design';
+    import { headerShellTheme, sidebarShellTheme } from '@/theme/shellChrome';
     import type { SidebarItem } from '@SMATCH-Digital-dev/vue-system-design';
     // Composants locaux
     import Logo from '@/components/layout/Logo.vue';
