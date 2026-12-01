@@ -108,8 +108,8 @@
                                 {{ file ? file.name : 'Glissez le fichier ici ou cliquez pour choisir' }}
                             </span>
                             <span class="text-xs text-slate-500 dark:text-slate-400">
-                                Colonnes Location / Article / Quantity, ou Emplacement / Référence Produit / Quantité Inventoriée.
-                                Mise à jour par emplacement + article.
+                                Fichier « JOB-xxxx_Cn_date.xlsx » exporté par le PDA (Job, Comptage, Emplacement,
+                                Code interne, Quantité). Mise à jour par emplacement + article.
                             </span>
                             <input type="file" accept=".xlsx" class="hidden" :disabled="closed" @change="onFileChange" />
                         </label>
