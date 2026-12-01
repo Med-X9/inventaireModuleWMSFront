@@ -36,7 +36,7 @@ import type { FieldConfig } from '@/interfaces/form'
 import type { InventoryMagasin } from '@/models/InventoryDetail'
 import type { ActionConfig, DataTableColumn, TabOption } from '@SMATCH-Digital-dev/vue-system-design'
 import { singleFlight } from '@/composables/useAsyncAction'
-import { canUseButton, canUseWarehouseAction } from '@/constants/roles'
+import { canAccessRoute, canUseButton, canUseWarehouseAction } from '@/constants/roles'
 import { getUserRoles } from '@/utils/rbac'
 import { STOCK_IMPORT_BADGE_STYLES, stockImportLabel } from '@/utils/stockImportStatus'
 
@@ -983,6 +983,16 @@ export function useInventoryDetail(inventoryReference: string) {
         } else if (inventory.value?.status === 'TERMINE') {
             buttons.push({ id: 'close', label: 'Clôturer', icon: 'mdi-lock-outline', onClick: async () => { await closeInventory() }, variant: 'default', class: ACTION_BUTTON_CLASS })
         }
+        if (inventory.value?.status === 'EN REALISATION' && canAccessRoute('inventory-manual-counting', getUserRoles())) {
+            buttons.push({
+                id: 'manual-counting',
+                label: 'Import comptage PDA',
+                icon: 'mdi-cellphone-arrow-down',
+                onClick: () => handleGoToManualCounting(),
+                variant: 'default',
+                class: ACTION_BUTTON_CLASS,
+            })
+        }
         buttons.push({ id: 'import-tracking', label: 'Suivi Import', icon: 'mdi-upload-outline', onClick: () => handleGoToImportTracking(), variant: 'default', class: ACTION_BUTTON_CLASS })
         if (inventory.value?.status !== 'CLOTURE' && inventory.value?.status !== 'CLOTUREE') {
             buttons.push({ id: 'export-detail', label: 'Exporter Détail', icon: 'mdi-file-outline', onClick: exportToPDF, variant: 'default', class: ACTION_BUTTON_CLASS })
@@ -1610,6 +1620,11 @@ export function useInventoryDetail(inventoryReference: string) {
     /**
      * Navigation vers la page de suivi de l'importation du planning
      */
+    /** Import du fichier Excel d'un PDA non synchronisé, marquage des emplacements, clôture */
+    const handleGoToManualCounting = () => {
+        router.push({ name: 'inventory-manual-counting', params: { reference: inventoryReference } })
+    }
+
     const handleGoToImportTracking = () => {
         router.push({
             name: 'inventory-import-tracking',
