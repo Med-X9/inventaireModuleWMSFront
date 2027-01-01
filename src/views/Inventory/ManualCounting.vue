@@ -8,7 +8,7 @@
                 </p>
                 <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">Import du comptage PDA</h1>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    {{ reference }} · importez le fichier Excel exporté par le PDA, marquez les emplacements terminés puis clôturez.
+                    {{ reference }}<template v-if="currentWarehouse"> · {{ currentWarehouse.warehouse_name }}</template> · importez le fichier Excel exporté par le PDA, marquez les emplacements terminés puis clôturez.
                 </p>
             </div>
             <Button variant="secondary" size="sm" @click="goBack">
@@ -19,7 +19,24 @@
 
         <Alert v-if="loadError" type="error" title="Chargement impossible" :message="loadError" class="mb-4" />
 
-        <div class="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <!-- Magasin : les jobs et la clôture sont toujours limités à un seul magasin -->
+        <div v-if="warehouses.length" class="mb-6 flex items-center flex-wrap gap-3">
+            <label for="manual-counting-warehouse" class="text-sm font-semibold text-slate-700 dark:text-slate-200">Magasin</label>
+            <select
+                id="manual-counting-warehouse"
+                :value="currentWarehouse?.reference ?? ''"
+                class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                @change="onWarehouseChange"
+            >
+                <option value="" disabled>Choisissez un magasin…</option>
+                <option v-for="w in warehouses" :key="w.id" :value="w.reference">{{ w.warehouse_name }}</option>
+            </select>
+            <span v-if="currentWarehouse && !jobsLoading" class="text-sm text-slate-500 dark:text-slate-400">
+                {{ closedJobs }} / {{ jobs.length }} job(s) terminé(s)
+            </span>
+        </div>
+
+        <div v-if="currentWarehouse" class="grid gap-6 lg:grid-cols-[340px_1fr]">
             <!-- 1. Job + comptage -->
             <aside class="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 p-4 h-fit lg:sticky lg:top-4">
                 <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-3">1. Job et comptage</h2>
@@ -227,13 +244,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button } from '@SMATCH-Digital-dev/vue-system-design'
 import MdiIcon from '@/components/MdiIcon.vue'
 import { alertService } from '@/services/alertService'
 import { logger } from '@/services/loggerService'
 import { useInventoryStore } from '@/stores/inventory'
+import type { InventoryWarehouseDetails } from '@/models/Inventory'
 import {
     ManualCountingService,
     type ManualCountingContext,
@@ -241,13 +259,14 @@ import {
     type ManualCountingJob,
     type Personne
 } from '@/services/ManualCountingService'
-import { canSubmitClose, countingLabel, filterJobs, isClosed, progressPercent } from '@/utils/manualCounting'
+import { canSubmitClose, closedJobsCount, countingLabel, filterJobs, findWarehouse, isClosed, progressPercent } from '@/utils/manualCounting'
 
-const props = defineProps<{ reference: string }>()
+const props = defineProps<{ reference: string; warehouse?: string }>()
 const router = useRouter()
 const inventoryStore = useInventoryStore()
 
 const inventoryId = ref<number | null>(null)
+const warehouses = ref<InventoryWarehouseDetails[]>([])
 const loadError = ref<string | null>(null)
 const jobs = ref<ManualCountingJob[]>([])
 const jobsLoading = ref(true)
@@ -265,6 +284,8 @@ const importResult = ref<ManualCountingImportResult | null>(null)
 const marking = ref(false)
 const closing = ref(false)
 
+const currentWarehouse = computed(() => findWarehouse(warehouses.value, props.warehouse))
+const closedJobs = computed(() => closedJobsCount(jobs.value))
 const visibleJobs = computed(() => filterJobs(jobs.value, jobSearch.value))
 const progress = computed(() => progressPercent(context.value))
 const closed = computed(() => isClosed(context.value))
@@ -274,22 +295,62 @@ const canClose = computed(() => canSubmitClose(context.value, selectedPersonnes.
 const errorText = (error: any, fallback: string) => error?.response?.data?.message || error?.message || fallback
 
 async function loadJobs() {
-    if (!inventoryId.value) return
+    const warehouseId = currentWarehouse.value?.id
+    if (!inventoryId.value || !warehouseId) return
+    // Réponse ignorée si l'utilisateur a changé de magasin entre-temps
+    const isStale = () => currentWarehouse.value?.id !== warehouseId
     jobsLoading.value = true
     try {
-        jobs.value = await ManualCountingService.listJobs(inventoryId.value)
+        const loaded = await ManualCountingService.listJobs(inventoryId.value, warehouseId)
+        if (!isStale()) jobs.value = loaded
     } catch (error) {
+        if (isStale()) return
         logger.error('Saisie manuelle : chargement des jobs', error)
         loadError.value = errorText(error, 'Impossible de charger les jobs')
     } finally {
-        jobsLoading.value = false
+        if (!isStale()) jobsLoading.value = false
+    }
+}
+
+function openWarehouse(warehouseReference: string, replace = false) {
+    const target = {
+        name: 'inventory-manual-counting-warehouse',
+        params: { reference: props.reference, warehouse: warehouseReference },
+    }
+    return replace ? router.replace(target) : router.push(target)
+}
+
+function onWarehouseChange(event: Event) {
+    void openWarehouse((event.target as HTMLSelectElement).value)
+}
+
+/** Repart de zéro pour le magasin de l'URL : aucune sélection d'un autre magasin ne reste active */
+async function showWarehouse() {
+    loadError.value = null
+    jobs.value = []
+    jobSearch.value = ''
+    selectedAssignmentId.value = null
+    context.value = null
+    importResult.value = null
+    file.value = null
+    selectedPersonnes.value = []
+    selectedLocations.value = []
+    if (currentWarehouse.value) {
+        await loadJobs()
+    } else if (props.warehouse) {
+        loadError.value = `Le magasin « ${props.warehouse} » ne fait pas partie de cet inventaire.`
+    } else if (warehouses.value.length === 1) {
+        await openWarehouse(warehouses.value[0].reference, true)
     }
 }
 
 async function loadContext() {
     if (!inventoryId.value || !selectedAssignmentId.value) return
+    const assignmentId = selectedAssignmentId.value
     try {
-        context.value = await ManualCountingService.getContext(inventoryId.value, selectedAssignmentId.value)
+        const loaded = await ManualCountingService.getContext(inventoryId.value, assignmentId)
+        if (selectedAssignmentId.value !== assignmentId) return
+        context.value = loaded
         selectedLocations.value = []
     } catch (error) {
         await alertService.error({ text: errorText(error, 'Impossible de charger le comptage') })
@@ -377,17 +438,22 @@ function goBack() {
     void router.push({ name: 'inventory-detail', params: { reference: props.reference } })
 }
 
+watch(() => props.warehouse, () => {
+    if (inventoryId.value) void showWarehouse()
+})
+
 onMounted(async () => {
     try {
         const inventory = await inventoryStore.fetchInventoryByReference(props.reference)
         if (!inventory) throw new Error(`Inventaire « ${props.reference} » introuvable`)
         inventoryId.value = Number(inventory.id)
+        warehouses.value = inventory.warehouses ?? []
     } catch (error) {
         loadError.value = errorText(error, "Impossible de charger l'inventaire")
         jobsLoading.value = false
         return
     }
-    await loadJobs()
+    await showWarehouse()
     try {
         personnes.value = await ManualCountingService.listPersonnes()
     } catch (error) {

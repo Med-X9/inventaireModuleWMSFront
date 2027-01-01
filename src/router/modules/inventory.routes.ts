@@ -91,6 +91,16 @@ export const inventoryRoutes: RouteRecordRaw[] = [
         meta: { requiresAuth: true },
     },
     {
+        path: '/inventory/:reference/:warehouse/manual-counting',
+        name: 'inventory-manual-counting-warehouse',
+        component: () => import(/* webpackChunkName: "inventory-manual-counting" */ '@/views/Inventory/ManualCounting.vue'),
+        props: (route) => ({
+            reference: route.params.reference as string,
+            warehouse: route.params.warehouse as string,
+        }),
+        meta: { requiresAuth: true },
+    },
+    {
         path: '/inventory/:reference/import-tracking',
         name: 'inventory-import-tracking',
         component: () => import(/* webpackChunkName: "inventory-import-tracking" */ '@/views/Inventory/ImportTracking.vue'),
