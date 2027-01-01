@@ -12,6 +12,15 @@ export function filterJobs(jobs: ManualCountingJob[], search: string): ManualCou
     return q ? jobs.filter((j) => j.job_reference.toLowerCase().includes(q)) : jobs
 }
 
+/** Magasin de l'inventaire à partir de la référence présente dans l'URL */
+export function findWarehouse<T extends { reference: string }>(warehouses: T[], reference: string | undefined): T | null {
+    return reference ? warehouses.find((w) => w.reference === reference) ?? null : null
+}
+
+/** Jobs clôturés (statut TERMINE) parmi ceux du magasin */
+export const closedJobsCount = (jobs: Pick<ManualCountingJob, 'job_status'>[]): number =>
+    jobs.filter((j) => j.job_status === 'TERMINE').length
+
 export function progressPercent(context: Pick<ManualCountingContext, 'locations_total' | 'locations_terminated'> | null): number {
     if (!context || !context.locations_total) return 0
     return Math.round((context.locations_terminated / context.locations_total) * 100)

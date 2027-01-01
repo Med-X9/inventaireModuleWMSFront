@@ -739,6 +739,13 @@ export function useInventoryDetail(inventoryReference: string) {
                 show: (row) => is(row, 'LANCEE'),
             },
             {
+                label: 'Clôture comptages',
+                icon: 'mdi-lock-check-outline',
+                color: 'primary',
+                onClick: (row) => goToWarehouseManualCounting(row.reference || ''),
+                show: (row) => is(row, 'LANCEE'),
+            },
+            {
                 label: 'KPIs',
                 icon: 'mdi-view-dashboard-outline',
                 color: 'primary',
@@ -853,6 +860,13 @@ export function useInventoryDetail(inventoryReference: string) {
             params: { reference: inventoryReference, warehouse: warehouseReference }
         })
     }
+    /** Clôture des comptages (et import PDA) des jobs de ce magasin uniquement */
+    const goToWarehouseManualCounting = (warehouseReference: string) => {
+        router.push({
+            name: 'inventory-manual-counting-warehouse',
+            params: { reference: inventoryReference, warehouse: warehouseReference }
+        })
+    }
     const goToWarehouseStockGaps = (warehouseReference: string) => {
         router.push({
             name: 'inventory-stock-gaps',
@@ -903,6 +917,7 @@ export function useInventoryDetail(inventoryReference: string) {
                 { id: 'cancel-launch', label: '', title: 'Annuler le lancement', icon: 'mdi-close-circle-outline', onClick: async () => { await cancelWarehouseLaunchByRow(row) }, variant: 'default', class: ACTION_BUTTON_CLASS },
                 { id: 'termine', label: '', title: 'Terminer', icon: 'mdi-check-circle-outline', onClick: async () => { await termineWarehouseByRow(row) }, variant: 'default', class: ACTION_BUTTON_CLASS },
                 { id: 'tracking', label: '', title: 'Suivi', icon: 'mdi-clipboard-text-outline', onClick: () => goToWarehouseTracking(warehouseReference), variant: 'default', class: ACTION_BUTTON_CLASS },
+                { id: 'manual-counting', label: '', title: 'Clôture des comptages', icon: 'mdi-lock-check-outline', onClick: () => goToWarehouseManualCounting(warehouseReference), variant: 'default', class: ACTION_BUTTON_CLASS },
                 { id: 'kpi-dashboard', label: '', title: 'Tableau de bord KPI', icon: 'mdi-view-dashboard-outline', onClick: () => goToWarehouseKpiDashboard(warehouseReference), variant: 'default', class: ACTION_BUTTON_CLASS },
                 { id: 'results', label: '', title: 'Résultats', icon: 'mdi-chart-bar', onClick: () => goToWarehouseResults(warehouseReference), variant: 'default', class: ACTION_BUTTON_CLASS },
                 { id: 'monitoring', label: '', title: 'Monitoring zones', icon: 'mdi-chart-box-outline', onClick: () => goToWarehouseMonitoring(warehouseReference), variant: 'default', class: ACTION_BUTTON_CLASS }
