@@ -4,11 +4,11 @@
         <header class="flex items-start justify-between flex-wrap gap-4 mb-6">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-400 mb-1">
-                    PDA non synchronisé
+                    Comptages par magasin
                 </p>
-                <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">Import du comptage PDA</h1>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white">Clôture et import des comptages</h1>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    {{ reference }}<template v-if="currentWarehouse"> · {{ currentWarehouse.warehouse_name }}</template> · importez le fichier Excel exporté par le PDA, marquez les emplacements terminés puis clôturez.
+                    {{ reference }}<template v-if="currentWarehouse"> · {{ currentWarehouse.warehouse_name }}</template> · clôturez plusieurs jobs en une fois, ou ouvrez un job pour importer son fichier PDA.
                 </p>
             </div>
             <Button variant="secondary" size="sm" @click="goBack">
@@ -26,6 +26,7 @@
                 id="manual-counting-warehouse"
                 :value="currentWarehouse?.reference ?? ''"
                 class="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                :disabled="bulkClosing"
                 @change="onWarehouseChange"
             >
                 <option value="" disabled>Choisissez un magasin…</option>
@@ -36,7 +37,30 @@
             </span>
         </div>
 
-        <div v-if="currentWarehouse" class="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <div v-if="currentWarehouse" class="mb-6 flex gap-2">
+            <Button :variant="mode === 'bulk' ? 'primary' : 'secondary'" size="sm" data-test="mode-bulk" :disabled="bulkClosing" @click="mode = 'bulk'">
+                Plusieurs jobs
+            </Button>
+            <Button :variant="mode === 'single' ? 'primary' : 'secondary'" size="sm" data-test="mode-single" :disabled="bulkClosing" @click="openSingle">
+                Un seul job
+            </Button>
+        </div>
+
+        <template v-if="currentWarehouse && mode === 'bulk'">
+            <p v-if="jobsLoading && jobs.length === 0" class="py-8 text-center text-sm text-slate-500">Chargement des jobs…</p>
+            <BulkCountingClose
+                v-else-if="inventoryId"
+                :key="currentWarehouse.id"
+                :inventory-id="inventoryId"
+                :warehouse-name="currentWarehouse.warehouse_name"
+                :jobs="jobs"
+                :personnes="personnes"
+                @busy="bulkClosing = $event"
+                @closed="loadJobs"
+            />
+        </template>
+
+        <div v-else-if="currentWarehouse" class="grid gap-6 lg:grid-cols-[340px_1fr]">
             <!-- 1. Job + comptage -->
             <aside class="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 p-4 h-fit lg:sticky lg:top-4">
                 <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-3">1. Job et comptage</h2>
@@ -248,6 +272,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Alert, Button } from '@SMATCH-Digital-dev/vue-system-design'
 import MdiIcon from '@/components/MdiIcon.vue'
+import BulkCountingClose from '@/components/ManualCounting/BulkCountingClose.vue'
 import { alertService } from '@/services/alertService'
 import { logger } from '@/services/loggerService'
 import { useInventoryStore } from '@/stores/inventory'
@@ -266,6 +291,9 @@ const router = useRouter()
 const inventoryStore = useInventoryStore()
 
 const inventoryId = ref<number | null>(null)
+/** Plusieurs jobs (clôture groupée) ou un seul job (import PDA, emplacements, clôture) */
+const mode = ref<'bulk' | 'single'>('bulk')
+const bulkClosing = ref(false)
 const warehouses = ref<InventoryWarehouseDetails[]>([])
 const loadError = ref<string | null>(null)
 const jobs = ref<ManualCountingJob[]>([])
@@ -310,6 +338,12 @@ async function loadJobs() {
     } finally {
         if (!isStale()) jobsLoading.value = false
     }
+}
+
+/** Relit le comptage déjà ouvert : la clôture groupée a pu le modifier */
+function openSingle() {
+    mode.value = 'single'
+    void loadContext()
 }
 
 function openWarehouse(warehouseReference: string, replace = false) {

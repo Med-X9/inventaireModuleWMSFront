@@ -76,6 +76,7 @@ describe('page de clôture des comptages, par magasin', () => {
 
     it('changer de magasin vide le comptage sélectionné', async () => {
         const wrapper = await mountPage('WH-RAB-EHF')
+        await wrapper.find('[data-test=mode-single]').trigger('click')
         await wrapper.findAll('aside button')[1].trigger('click')
         await flushPromises()
         expect(wrapper.text()).toContain('4. Clôturer le comptage')
